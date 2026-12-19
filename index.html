@@ -8,49 +8,112 @@
 
 <style>
 *{box-sizing:border-box}
+
 body{
- margin:0;background:#101321;color:white;
+ margin:0;
+ background:#101321;
+ color:white;
  font-family:Tahoma,sans-serif;
- display:flex;justify-content:center;
+ display:flex;
+ justify-content:center;
  min-height:100vh;
 }
-.app{width:100%;max-width:480px;padding:25px}
-h1{text-align:center;color:#d9a7ff;font-size:34px}
-.sub{text-align:center;color:#aaa}
+
+.app{
+ width:100%;
+ max-width:480px;
+ padding:25px;
+}
+
+h1{
+ text-align:center;
+ color:#d9a7ff;
+ font-size:34px;
+}
+
+.sub{
+ text-align:center;
+ color:#aaa;
+}
+
 .avatar{
- width:120px;height:120px;border-radius:50%;
+ width:120px;
+ height:120px;
+ border-radius:50%;
  background:linear-gradient(135deg,#a45cff,#252c70);
  margin:45px auto 20px;
- display:grid;place-items:center;
- font-size:55px;box-shadow:0 0 35px #8956ff66;
+ display:grid;
+ place-items:center;
+ font-size:55px;
+ box-shadow:0 0 35px #8956ff66;
 }
-.status{text-align:center;color:#bda3ff;margin:20px}
+
+.status{
+ text-align:center;
+ color:#bda3ff;
+ margin:20px;
+}
+
 .chat{
- background:#1b2033;border-radius:18px;
- padding:18px;min-height:130px;line-height:2;
- margin:20px 0;color:#eee;
+ background:#1b2333;
+ border-radius:18px;
+ padding:18px;
+ min-height:130px;
+ line-height:2;
+ margin:20px 0;
+ color:#eee;
  white-space:pre-wrap;
  overflow-wrap:anywhere;
 }
+
 input{
- width:100%;padding:16px;border-radius:12px;
- border:1px solid #555;background:#20263a;
- color:white;font-size:16px;
+ width:100%;
+ padding:16px;
+ border-radius:12px;
+ border:1px solid #555;
+ background:#20263a;
+ color:white;
+ font-size:16px;
 }
+
 button{
- border:0;border-radius:14px;padding:16px;
- color:white;font-size:16px;cursor:pointer;
+ border:0;
+ border-radius:14px;
+ padding:16px;
+ color:white;
+ font-size:16px;
+ cursor:pointer;
  background:#7650d8;
 }
-button:disabled{opacity:.5}
-.controls{display:flex;gap:10px;margin-top:12px}
-.controls button{flex:1}
-.mic{
- width:85px;height:85px;border-radius:50%;
- display:block;margin:20px auto;
- font-size:30px;background:#9a55ef;
+
+button:disabled{
+ opacity:.5;
 }
-small{color:#999;line-height:2}
+
+.controls{
+ display:flex;
+ gap:10px;
+ margin-top:12px;
+}
+
+.controls button{
+ flex:1;
+}
+
+.mic{
+ width:85px;
+ height:85px;
+ border-radius:50%;
+ display:block;
+ margin:20px auto;
+ font-size:30px;
+ background:#9a55ef;
+}
+
+small{
+ color:#999;
+ line-height:2;
+}
 </style>
 </head>
 
@@ -67,7 +130,7 @@ small{color:#999;line-height:2}
 </div>
 
 <div class="chat" id="chat">
-سلام عباس جان! من هانا هستم.
+سلام! من هانا هستم.
 خوشحالم که با هم شروع کردیم ❤️
 </div>
 
@@ -75,7 +138,7 @@ small{color:#999;line-height:2}
 
 <div class="controls">
 <button id="sendButton" onclick="send()">ارسال پیام</button>
-<button onclick="speak('سلام عباس جان، من هانا هستم.')">
+<button onclick="speak('سلام! من هانا هستم.')">
 🔊 تست صدا
 </button>
 </div>
@@ -93,116 +156,189 @@ small{color:#999;line-height:2}
 const HANA_API =
 "https://proud-band-3386.abbas-fayzi-s.workers.dev/";
 
+// شناسه ثابت این مرورگر برای حافظه هانا
+function getUserId(){
+ let id = localStorage.getItem("hana_user_id");
+
+ if(!id){
+  id = (crypto.randomUUID)
+   ? crypto.randomUUID()
+   : "hana_" + Date.now() + "_" +
+     Math.random().toString(36).slice(2);
+
+  localStorage.setItem("hana_user_id",id);
+ }
+
+ return id;
+}
+
+const HANA_USER_ID = getUserId();
+
 const chat = document.getElementById("chat");
 const statusBox = document.getElementById("status");
 const input = document.getElementById("message");
 const sendButton = document.getElementById("sendButton");
 
-async function askHana(message) {
- try {
-  const response = await fetch(HANA_API, {
-   method: "POST",
-   headers: {
-    "Content-Type": "application/json"
-   },
-   body: JSON.stringify({
-    message: message
-   })
+// ارسال درخواست به Worker
+async function hanaRequest(payload){
+ const response = await fetch(HANA_API,{
+  method:"POST",
+  headers:{
+   "Content-Type":"application/json"
+  },
+  body:JSON.stringify({
+   ...payload,
+   userId:HANA_USER_ID
+  })
+ });
+
+ const data = await response.json();
+
+ if(!response.ok){
+  throw new Error(data.error || "خطای سرور");
+ }
+
+ return data;
+}
+
+// ارتباط با هوش مصنوعی
+async function askHana(message){
+ const data = await hanaRequest({
+  action:"chat",
+  message:message
+ });
+
+ if(!data.reply){
+  throw new Error("پاسخ معتبری دریافت نشد");
+ }
+
+ return data.reply;
+}
+
+// پخش صدای اختصاصی هانا با صدای مرورگر به عنوان جایگزین
+async function speak(text){
+ if(!text) return;
+
+ try{
+  speechSynthesis.cancel();
+
+  statusBox.innerText = "هلنا در حال آماده‌سازی صداست... 🎙️";
+
+  const data = await hanaRequest({
+   action:"speak",
+   text:text
   });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-   throw new Error(data.error || "خطای ارتباط با هانا");
+  if(!data.audio){
+   throw new Error("صدایی دریافت نشد");
   }
 
-  if (!data.reply) {
-   throw new Error("پاسخ معتبری از سرور دریافت نشد");
+  let audioSource = data.audio;
+
+  if(!/^https?:\/\//i.test(audioSource) &&
+     !/^data:audio\//i.test(audioSource)){
+   audioSource = "data:audio/mpeg;base64," + audioSource;
   }
 
-  return data.reply;
+  const audio = new Audio(audioSource);
 
- } catch (error) {
-  console.error("HANA ERROR:", error);
-  throw error;
+  audio.onended = () => {
+   statusBox.innerText = "هانا آماده است ❤️";
+  };
+
+  await audio.play();
+
+ }catch(error){
+  console.warn("HANA TTS:",error);
+
+  if("speechSynthesis" in window){
+   speechSynthesis.cancel();
+
+   const msg = new SpeechSynthesisUtterance(text);
+   msg.lang = "fa-IR";
+   msg.rate = 0.9;
+
+   const voices = speechSynthesis.getVoices();
+   const persian = voices.find(v =>
+    v.lang.toLowerCase().startsWith("fa")
+   );
+
+   if(persian){
+    msg.voice = persian;
+   }
+
+   speechSynthesis.speak(msg);
+   statusBox.innerText = "هانا با صدای مرورگر صحبت می‌کند ❤️";
+  }else{
+   statusBox.innerText = "پخش صدا در این مرورگر ممکن نیست.";
+  }
  }
 }
 
-function speak(text) {
- if (!("speechSynthesis" in window)) {
-  statusBox.innerText = "مرورگر از گفتار پشتیبانی نمی‌کند";
-  return;
- }
+// ارسال و دریافت پیام
+async function reply(text){
+ chat.innerText =
+  "شما: " + text +
+  "\n\nهانا: دارم فکر می‌کنم...";
 
- speechSynthesis.cancel();
-
- const msg = new SpeechSynthesisUtterance(text);
- msg.lang = "fa-IR";
- msg.rate = 0.9;
-
- const voices = speechSynthesis.getVoices();
- const persian = voices.filter(v =>
-  v.lang.toLowerCase().startsWith("fa")
- );
-
- if (persian.length) {
-  msg.voice = persian[0];
- }
-
- speechSynthesis.speak(msg);
-}
-
-async function reply(text) {
- chat.innerText = "عباس: " + text + "\n\nهانا: دارم فکر می‌کنم...";
  statusBox.innerText = "هانا در حال پاسخ دادن است... ❤️";
  sendButton.disabled = true;
 
- try {
+ try{
   const answer = await askHana(text);
 
-  chat.innerText = "عباس: " + text + "\n\nهانا: " + answer;
+  chat.innerText =
+   "شما: " + text +
+   "\n\nهانا: " + answer;
+
   statusBox.innerText = "هانا آماده است ❤️";
 
   speak(answer);
 
- } catch (error) {
+ }catch(error){
+  console.error("HANA ERROR:",error);
+
   chat.innerText =
-   "عباس: " + text +
+   "شما: " + text +
    "\n\nهانا: ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
 
-  statusBox.innerText = "خطا در ارتباط با هانا";
- } finally {
+  statusBox.innerText =
+   "خطا: " + error.message;
+
+ }finally{
   sendButton.disabled = false;
  }
 }
 
-function send() {
+function send(){
  const text = input.value.trim();
 
- if (!text) return;
+ if(!text) return;
 
  input.value = "";
  reply(text);
 }
 
-input.addEventListener("keydown", function(event) {
- if (event.key === "Enter") {
+input.addEventListener("keydown",function(event){
+ if(event.key === "Enter"){
   send();
  }
 });
 
-function listen() {
+// دریافت صدا از میکروفون
+function listen(){
  const SR =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
- if (!SR) {
+ if(!SR){
   statusBox.innerText =
    "تشخیص صدا در این مرورگر پشتیبانی نمی‌شود.";
   return;
  }
 
  const recognition = new SR();
+
  recognition.lang = "fa-IR";
  recognition.interimResults = false;
 
@@ -212,8 +348,8 @@ function listen() {
 
  recognition.onresult = (event) => {
   const text = event.results[0][0].transcript;
+
   input.value = text;
-  statusBox.innerText = "صدایت دریافت شد ❤️";
   reply(text);
  };
 
@@ -225,7 +361,29 @@ function listen() {
  recognition.start();
 }
 
-if ("speechSynthesis" in window) {
+// بررسی وضعیت سرور
+async function checkServer(){
+ try{
+  const response = await fetch(HANA_API);
+  const data = await response.json();
+
+  if(response.ok && data.status === "online"){
+   statusBox.innerText =
+    "اتصال به سرور برقرار است ❤️";
+  }else{
+   statusBox.innerText =
+    "سرور پاسخ معتبر نداد.";
+  }
+
+ }catch(error){
+  statusBox.innerText =
+   "ارتباط با سرور برقرار نشد.";
+ }
+}
+
+checkServer();
+
+if("speechSynthesis" in window){
  speechSynthesis.onvoiceschanged = () => {};
 }
 </script>
