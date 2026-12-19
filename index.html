@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HANA AI</title>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -28,6 +29,8 @@ h1{text-align:center;color:#d9a7ff;font-size:34px}
  background:#1b2033;border-radius:18px;
  padding:18px;min-height:130px;line-height:2;
  margin:20px 0;color:#eee;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
 }
 input{
  width:100%;padding:16px;border-radius:12px;
@@ -39,6 +42,7 @@ button{
  color:white;font-size:16px;cursor:pointer;
  background:#7650d8;
 }
+button:disabled{opacity:.5}
 .controls{display:flex;gap:10px;margin-top:12px}
 .controls button{flex:1}
 .mic{
@@ -49,13 +53,18 @@ button{
 small{color:#999;line-height:2}
 </style>
 </head>
+
 <body>
 <div class="app">
+
 <h1>HANA AI</h1>
 <div class="sub">دستیار هوشمند فارسی تو</div>
 
 <div class="avatar">🌸</div>
-<div class="status" id="status">هانا آماده شنیدن صدای توست</div>
+
+<div class="status" id="status">
+هانا آماده گفتگو با توست ❤️
+</div>
 
 <div class="chat" id="chat">
 سلام عباس جان! من هانا هستم.
@@ -65,7 +74,7 @@ small{color:#999;line-height:2}
 <input id="message" placeholder="اینجا برای هانا بنویس...">
 
 <div class="controls">
-<button onclick="send()">ارسال پیام</button>
+<button id="sendButton" onclick="send()">ارسال پیام</button>
 <button onclick="speak('سلام عباس جان، من هانا هستم.')">
 🔊 تست صدا
 </button>
@@ -74,115 +83,152 @@ small{color:#999;line-height:2}
 <button class="mic" onclick="listen()">🎙️</button>
 
 <small>
+هانا به هوش مصنوعی آنلاین متصل است.
 برای مکالمه صوتی، اجازه استفاده از میکروفون را بده.
-این نسخه اولیه است؛ اتصال به هوش مصنوعی واقعی در مرحله بعد انجام می‌شود.
 </small>
+
 </div>
 
 <script>
-const chat=document.getElementById('chat');
-const statusBox=document.getElementById('status');
+const HANA_API =
+"https://proud-band-3386.abbas-fayzi-s.workers.dev/";
 
-function speak(text){
- if(!('speechSynthesis' in window)){
- statusBox.innerText='مرورگر از گفتار پشتیبانی نمی‌کند';
- return;
+const chat = document.getElementById("chat");
+const statusBox = document.getElementById("status");
+const input = document.getElementById("message");
+const sendButton = document.getElementById("sendButton");
+
+async function askHana(message) {
+ try {
+  const response = await fetch(HANA_API, {
+   method: "POST",
+   headers: {
+    "Content-Type": "application/json"
+   },
+   body: JSON.stringify({
+    message: message
+   })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+   throw new Error(data.error || "خطای ارتباط با هانا");
+  }
+
+  if (!data.reply) {
+   throw new Error("پاسخ معتبری از سرور دریافت نشد");
+  }
+
+  return data.reply;
+
+ } catch (error) {
+  console.error("HANA ERROR:", error);
+  throw error;
  }
- speechSynthesis.cancel();
- const msg=new SpeechSynthesisUtterance(text);
- msg.lang='fa-IR';
- msg.rate=0.9;
+}
 
- const voices=speechSynthesis.getVoices();
- const persian=voices.filter(v=>v.lang.toLowerCase().startsWith('fa'));
- if(persian.length) msg.voice=persian[0];
+function speak(text) {
+ if (!("speechSynthesis" in window)) {
+  statusBox.innerText = "مرورگر از گفتار پشتیبانی نمی‌کند";
+  return;
+ }
+
+ speechSynthesis.cancel();
+
+ const msg = new SpeechSynthesisUtterance(text);
+ msg.lang = "fa-IR";
+ msg.rate = 0.9;
+
+ const voices = speechSynthesis.getVoices();
+ const persian = voices.filter(v =>
+  v.lang.toLowerCase().startsWith("fa")
+ );
+
+ if (persian.length) {
+  msg.voice = persian[0];
+ }
 
  speechSynthesis.speak(msg);
 }
 
-function reply(text){
- const q=text.toLowerCase();
- let answer;
+async function reply(text) {
+ chat.innerText = "عباس: " + text + "\n\nهانا: دارم فکر می‌کنم...";
+ statusBox.innerText = "هانا در حال پاسخ دادن است... ❤️";
+ sendButton.disabled = true;
 
- if(q.includes('سلام'))
- answer='سلام عباس جان! خوبی؟ من اینجام.';
- else if(q.includes('اسمت'))
- answer='اسم من هاناست.';
- else if(q.includes('خوبی'))
- answer='من خوبم عباس جان، تو چطوری؟';
- else if(q.includes('خداحافظ'))
- answer='خداحافظ عباس جان، منتظرت می‌مونم.';
- else
- answer='صدات رو شنیدم عباس جان. هنوز در حال ساخت مغز هوشمندم هستیم!';
+ try {
+  const answer = await askHana(text);
 
- chat.innerText='عباس: '+text+'\n\nهانا: '+answer;
- speak(answer);
-}
+  chat.innerText = "عباس: " + text + "\n\nهانا: " + answer;
+  statusBox.innerText = "هانا آماده است ❤️";
 
-function send(){
- const input=document.getElementById('message');
- const text=input.value.trim();
- if(!text)return;
- input.value='';
- reply(text);
-}
+  speak(answer);
 
-function listen(){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){
- statusBox.innerText='تشخیص صدا در این مرورگر پشتیبانی نمی‌شود.';
- return;
+ } catch (error) {
+  chat.innerText =
+   "عباس: " + text +
+   "\n\nهانا: ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
+
+  statusBox.innerText = "خطا در ارتباط با هانا";
+ } finally {
+  sendButton.disabled = false;
  }
- const recognition=new SR();
- recognition.lang='fa-IR';
- recognition.interimResults=false;
- recognition.onstart=()=>statusBox.innerText='دارم گوش می‌کنم...';
- recognition.onresult=(e)=>{
- const text=e.results[0][0].transcript;
- statusBox.innerText='صدایت دریافت شد ❤️';
+}
+
+function send() {
+ const text = input.value.trim();
+
+ if (!text) return;
+
+ input.value = "";
  reply(text);
+}
+
+input.addEventListener("keydown", function(event) {
+ if (event.key === "Enter") {
+  send();
+ }
+});
+
+function listen() {
+ const SR =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+ if (!SR) {
+  statusBox.innerText =
+   "تشخیص صدا در این مرورگر پشتیبانی نمی‌شود.";
+  return;
+ }
+
+ const recognition = new SR();
+ recognition.lang = "fa-IR";
+ recognition.interimResults = false;
+
+ recognition.onstart = () => {
+  statusBox.innerText = "دارم گوش می‌کنم... 🎙️";
  };
- recognition.onerror=()=>statusBox.innerText='دریافت صدا ناموفق بود؛ دوباره تلاش کن.';
- recognition.onend=()=>{};
+
+ recognition.onresult = (event) => {
+  const text = event.results[0][0].transcript;
+  input.value = text;
+  statusBox.innerText = "صدایت دریافت شد ❤️";
+  reply(text);
+ };
+
+ recognition.onerror = () => {
+  statusBox.innerText =
+   "دریافت صدا ناموفق بود؛ دوباره تلاش کن.";
+ };
+
  recognition.start();
 }
 
-if('speechSynthesis' in window){
- speechSynthesis.onvoiceschanged=()=>{};
+if ("speechSynthesis" in window) {
+ speechSynthesis.onvoiceschanged = () => {};
 }
 </script>
 
-<script>
-const HANA_API =
-  "https://proud-band-3386.abbas-fayzi-s.workers.dev/";
-
-async function askHana(message) {
-  try {
-    const response = await fetch(HANA_API, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        message: message
-      })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "خطای ارتباط با هانا");
-    }
-
-    return data.reply;
-
-  } catch (error) {
-    console.error("HANA ERROR:", error);
-    return "ببخشید، ارتباطم با سرور قطع شد. دوباره امتحان کن.";
-  }
-}
-</script>
-</body>
-</html>
 </body>
 </html>
