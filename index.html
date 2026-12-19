@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HANA AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101321;color:white;
+ font-family:Tahoma,sans-serif;
+ display:flex;justify-content:center;
+ min-height:100vh;
+}
+.app{width:100%;max-width:480px;padding:25px}
+h1{text-align:center;color:#d9a7ff;font-size:34px}
+.sub{text-align:center;color:#aaa}
+.avatar{
+ width:120px;height:120px;border-radius:50%;
+ background:linear-gradient(135deg,#a45cff,#252c70);
+ margin:45px auto 20px;
+ display:grid;place-items:center;
+ font-size:55px;box-shadow:0 0 35px #8956ff66;
+}
+.status{text-align:center;color:#bda3ff;margin:20px}
+.chat{
+ background:#1b2033;border-radius:18px;
+ padding:18px;min-height:130px;line-height:2;
+ margin:20px 0;color:#eee;
+}
+input{
+ width:100%;padding:16px;border-radius:12px;
+ border:1px solid #555;background:#20263a;
+ color:white;font-size:16px;
+}
+button{
+ border:0;border-radius:14px;padding:16px;
+ color:white;font-size:16px;cursor:pointer;
+ background:#7650d8;
+}
+.controls{display:flex;gap:10px;margin-top:12px}
+.controls button{flex:1}
+.mic{
+ width:85px;height:85px;border-radius:50%;
+ display:block;margin:20px auto;
+ font-size:30px;background:#9a55ef;
+}
+small{color:#999;line-height:2}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>HANA AI</h1>
+<div class="sub">دستیار هوشمند فارسی تو</div>
+
+<div class="avatar">🌸</div>
+<div class="status" id="status">هانا آماده شنیدن صدای توست</div>
+
+<div class="chat" id="chat">
+سلام عباس جان! من هانا هستم.
+خوشحالم که با هم شروع کردیم ❤️
+</div>
+
+<input id="message" placeholder="اینجا برای هانا بنویس...">
+
+<div class="controls">
+<button onclick="send()">ارسال پیام</button>
+<button onclick="speak('سلام عباس جان، من هانا هستم.')">
+🔊 تست صدا
+</button>
+</div>
+
+<button class="mic" onclick="listen()">🎙️</button>
+
+<small>
+برای مکالمه صوتی، اجازه استفاده از میکروفون را بده.
+این نسخه اولیه است؛ اتصال به هوش مصنوعی واقعی در مرحله بعد انجام می‌شود.
+</small>
+</div>
+
+<script>
+const chat=document.getElementById('chat');
+const statusBox=document.getElementById('status');
+
+function speak(text){
+ if(!('speechSynthesis' in window)){
+ statusBox.innerText='مرورگر از گفتار پشتیبانی نمی‌کند';
+ return;
+ }
+ speechSynthesis.cancel();
+ const msg=new SpeechSynthesisUtterance(text);
+ msg.lang='fa-IR';
+ msg.rate=0.9;
+
+ const voices=speechSynthesis.getVoices();
+ const persian=voices.filter(v=>v.lang.toLowerCase().startsWith('fa'));
+ if(persian.length) msg.voice=persian[0];
+
+ speechSynthesis.speak(msg);
+}
+
+function reply(text){
+ const q=text.toLowerCase();
+ let answer;
+
+ if(q.includes('سلام'))
+ answer='سلام عباس جان! خوبی؟ من اینجام.';
+ else if(q.includes('اسمت'))
+ answer='اسم من هاناست.';
+ else if(q.includes('خوبی'))
+ answer='من خوبم عباس جان، تو چطوری؟';
+ else if(q.includes('خداحافظ'))
+ answer='خداحافظ عباس جان، منتظرت می‌مونم.';
+ else
+ answer='صدات رو شنیدم عباس جان. هنوز در حال ساخت مغز هوشمندم هستیم!';
+
+ chat.innerText='عباس: '+text+'\n\nهانا: '+answer;
+ speak(answer);
+}
+
+function send(){
+ const input=document.getElementById('message');
+ const text=input.value.trim();
+ if(!text)return;
+ input.value='';
+ reply(text);
+}
+
+function listen(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){
+ statusBox.innerText='تشخیص صدا در این مرورگر پشتیبانی نمی‌شود.';
+ return;
+ }
+ const recognition=new SR();
+ recognition.lang='fa-IR';
+ recognition.interimResults=false;
+ recognition.onstart=()=>statusBox.innerText='دارم گوش می‌کنم...';
+ recognition.onresult=(e)=>{
+ const text=e.results[0][0].transcript;
+ statusBox.innerText='صدایت دریافت شد ❤️';
+ reply(text);
+ };
+ recognition.onerror=()=>statusBox.innerText='دریافت صدا ناموفق بود؛ دوباره تلاش کن.';
+ recognition.onend=()=>{};
+ recognition.start();
+}
+
+if('speechSynthesis' in window){
+ speechSynthesis.onvoiceschanged=()=>{};
+}
+</script>
+</body>
+</html>
