@@ -151,5 +151,38 @@ if('speechSynthesis' in window){
  speechSynthesis.onvoiceschanged=()=>{};
 }
 </script>
+
+<script>
+const HANA_API =
+  "https://proud-band-3386.abbas-fayzi-s.workers.dev/";
+
+async function askHana(message) {
+  try {
+    const response = await fetch(HANA_API, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: message
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "خطای ارتباط با هانا");
+    }
+
+    return data.reply;
+
+  } catch (error) {
+    console.error("HANA ERROR:", error);
+    return "ببخشید، ارتباطم با سرور قطع شد. دوباره امتحان کن.";
+  }
+}
+</script>
+</body>
+</html>
 </body>
 </html>
